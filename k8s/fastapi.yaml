@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mirizoom
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fastapi
+  namespace: mirizoom
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fastapi
+  template:
+    metadata:
+      labels:
+        app: fastapi
+    spec:
+      containers:
+        - name: fastapi
+          image: wosyh18/mirizoom-fastapi:3-6a47525
+          ports:
+            - containerPort: 8000
+          envFrom:
+            # 값은 Git에 두지 않고 클러스터에서 직접 만듭니다.
+            - secretRef:
+                name: fastapi-secret
+          env:
+            - name: APP_ENV
+              value: production
+            - name: CHROMA_PATH
+              value: /app/storage/chroma
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fastapi
+  namespace: mirizoom
+spec:
+  selector:
+    app: fastapi
+  ports:
+    - port: 8000
+      targetPort: 8000
